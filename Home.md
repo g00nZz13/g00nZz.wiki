@@ -94,8 +94,18 @@
 | **password** |  | NVARCHAR(255) | ☐ |
 | **role** |  | NVARCHAR(50) | ☐ |
 ## Views
-### dbo.activeInactiveMembers ```` --VIEW: Überblick aktive und inaktive Mitglieder CREATE VIEW activeInactiveMembers AS SELECT      m.memberId,     m.firstName + ' ' + m.lastName AS fullName,     CASE          WHEN MAX(l.loanDate) >= DATEADD(MONTH, -6, GETDATE()) THEN 'Active'         ELSE 'Inactive'     END AS memberStatus,     MAX(l.loanDate) AS lastLoanDate FROM      members m LEFT JOIN      loans l ON m.memberId = l.memberId GROUP BY      m.memberId, m.firstName, m.lastName;   -- Aufruf der view -- SELECT * FROM activeInactiveMembers; ```` 
-### dbo.memberLoanActivity ```` -- VIEW: Anzahl der ausleihen pro Mitglied CREATE VIEW memberLoanActivity AS SELECT      m.memberId,     m.firstName + ' ' + m.lastName AS name,     COUNT(l.loanId) AS loanCount FROM      members m LEFT JOIN      loans l ON m.memberId = l.memberId GROUP BY      m.memberId, m.firstName, m.lastName;   -- View aufrufen und absteigend sortieren -- SELECT * FROM popmemberLoanActivity ORDER BY loanCount DESC; ```` 
+### dbo.activeInactiveMembers 
+````
+ --VIEW: Überblick aktive und inaktive Mitglieder
+CREATE VIEW activeInactiveMembers AS 
+SELECT m.memberId, m.firstName + ' ' + m.lastName AS fullName, CASE WHEN MAX(l.loanDate) >= DATEADD(MONTH, -6, GETDATE()) THEN 'Active' ELSE 'Inactive'     END AS memberStatus, MAX(l.loanDate) AS lastLoanDate FROM members m LEFT JOIN loans l ON m.memberId = l.memberId GROUP BY m.memberId, m.firstName, m.lastName;   -- Aufruf der view -- SELECT * FROM activeInactiveMembers;
+````
+ 
+### dbo.memberLoanActivity
+````
+-- VIEW: Anzahl der ausleihen pro Mitglied CREATE VIEW memberLoanActivity AS SELECT      m.memberId,     m.firstName + ' ' + m.lastName AS name,     COUNT(l.loanId) AS loanCount FROM      members m LEFT JOIN      loans l ON m.memberId = l.memberId GROUP BY      m.memberId, m.firstName, m.lastName;   -- View aufrufen und absteigend sortieren -- SELECT * FROM popmemberLoanActivity ORDER BY loanCount DESC;
+````
+ 
 ### dbo.memberReliability ```` --VIEW: Zuverlässigkeit der Rückgabe (Mitglieder mit niedrigsten je gezahlten Mahngebühren) CREATE VIEW memberReliability AS SELECT      m.memberId,     m.firstName + ' ' + m.lastName AS fullName,     COUNT(r.loanId) AS lateReturns,     SUM(r.fee) AS totalFees,     CASE WHEN COUNT(l.loanId) = 0 THEN 0           ELSE (1.0 - (CAST(COUNT(r.loanId) AS FLOAT) / COUNT(l.loanId))) * 100 END AS reliabilityPercentage FROM      members m LEFT JOIN      loans l ON m.memberId = l.memberId LEFT JOIN      returns r ON l.loanId = r.loanId AND r.fee > 0 GROUP BY      m.memberId, m.firstName, m.lastName;  -- View aufrufen und absteigend sortieren nach reliabilityPercentage und totalFees -- SELECT * FROM memberReliability ORDER BY reliabilityPercentage DESC, totalFees ASC; ```` 
 ### dbo.overdueLoans ```` --VIEW: Bericht über alle fälligen Rückgaben CREATE VIEW overdueLoans AS SELECT      m.memberId,     m.firstName + ' ' + m.lastName AS fullName,     b.bookId,     b.title,     l.loanDate,     l.dueDate,     DATEDIFF(DAY, l.dueDate, CAST(GETDATE() AS DATE)) AS daysOverdue FROM      loans l JOIN      members m ON l.memberId = m.memberId JOIN      books b ON l.bookId = b.bookId WHERE      l.isReturned = 0 AND l.dueDate < CAST(GETDATE() AS DATE);  -- Aufruf der view --SELECT * FROM overdueLoans; ```` 
 ### dbo.popularBooks ```` -- VIEW: am häufigsten ausgeliehene Bücher, absteigend sortiert CREATE VIEW popularBooks AS SELECT      b.bookId,     b.title,     a.firstName + ' ' + a.lastName AS author,     COUNT(l.loanId) AS borrowCount FROM      books b JOIN     book_authors ba ON ba.bookId = b.bookId JOIN     authors a ON a.authorId = ba.authorId JOIN      loans l ON b.bookId = l.bookId GROUP BY      b.bookId, b.title, a.firstName, a.lastName ```` 
